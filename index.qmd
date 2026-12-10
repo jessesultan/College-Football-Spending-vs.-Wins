@@ -1,0 +1,491 @@
+---
+title: "College Football Spending vs. Wins"
+author: "Jack Clark and Jesse Sultan"
+date: today
+format:
+  dashboard:
+    embed-resources: true
+    theme: flatly
+    scrolling: true
+    code-fold: true
+    code-summary: "Show R code"
+---
+
+# I. Project Overview
+
+## Introduction {.flow}
+
+::: {.card title="Background" width="58%"}
+We are investigating whether universities with higher athletics spending generally have improved college football records. When a school spends a lot on coaching or recruiting, one would expect that money to show up in the standings. We aimed to establish just how frequently this is true. Although it is possible for a school to have a good season on a smaller budget, doing it repeatedly would tell us more about how much room there is for teams to succeed at different spending levels.
+
+As well as schools benefiting from victory, Research by Harvard Business School found that even one extra football win can produce noticeable revenue for a program. Schools which continue to win will thus often possess greater funds and so it can be difficult to ascertain whether it is performance which leads to increased spending or vice versa. Therefore as well as contrasting multiple schools, we also wanted to investigate spending trends within schools. [What’s the Value of a Win in College Athletics?](https://www.library.hbs.edu/working-knowledge/what-s-the-value-of-a-win-in-college-athletics)
+
+We decided to join annual athletics spending reports with football season records. Each row represents one university during a specific football season, allowing us directly to compare athletics spending with performance. We use winning percentage because teams can play different numbers of games in a season. Our first two questions compare schools in the same season, while our third question compares each school with its own previous season. [Knight-Newhouse spending reports](https://knightnewhousedata.org/reports), [CollegeFootballDigest season records](https://collegefootballdigest.com/data/school-seasons)
+
+Our spending data covers entire athletics departments, not just that of the football team at these schools. Furthermore, winning percentage does not account for differences in schedule difficulty and other variables. A school could also spend more because it invested in areas of sports other than football, and two teams with the same record may have played very different opponents. By analysing publicly available data for particular schools, we can establish general trends for these programs. This provides a base upon which to investigate the link between school expenditure and performance.
+:::
+
+::: {.card title="Research Questions" width="42%"}
+1. **From 2005 to 2020, did schools that spent more on athletics coaching tend to win a higher percentage of their football games, and how consistent was that relationship across seasons?**
+
+2. **Which schools most often win more than half their football games while spending below the sample median on recruiting that season?**
+
+3. **When a school’s recruiting spending rises from one season to the next, how often does its football winning percentage also rise?**
+
+| Public FBS schools | Matched school-seasons | Football seasons |
+|:---:|:---:|:---:|
+| **26** | **415** | **2005–2020** |
+
+One school-season is one school’s record for one year, so a program with all 16 seasons in our joined data contributes 16 rows.
+
+![https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ6dDVcBZMpEenIQWvOSD5z11GtmfbH26eZfs0Ekk5mamrdfHvFT7zd0vQ&s=10](football-photo.jpeg){width=100%}
+
+:::
+
+## Data Context {.flow}
+
+::: {.card title="Athletics Spending"}
+Our first dataset is the Knight-Newhouse College Athletics Database. Financial information originally comes from universities reporting to the NCAA going back to 2005, and Knight-Newhouse compiles and organizes it into a searchable form. Specifically, the Knight Commission on Intercollegiate Athletics and Syracuse University’s S.I. Newhouse School of Public Communications is the one who published the database. The database standardises the expenditure categories so that comparison between schools’ spending is highly effective. [Knight-Newhouse database documentation](https://knightnewhousedata.org/about-the-data)
+
+Each row represents a university's spending in one financial reporting year, and columns describe how much that athletics department spent or earned in different categories. For our project, the most relevant categories are Coaches Compensation and Recruiting. Coaching compensation gives us a way to compare how much departments spend on coaching, while recruiting lets us look at how programs perform at different levels of recruiting spending and what happens when that spending changes.
+
+The dataset originally contained 2,814 rows and 17 columns. The original export had 96 missing coaching figures and 94 missing recruiting figures. From this, we identified 415 valid expenditure data points for a selection of U.S. public FBS schools, with financial years ending from 2006 through 2021. Because the data comes from reports that universities prepared themselves, schools may differ in how they classify certain expenses, though the sample also leaves out private schools, which limits how far we can extend the results. Furthermore, we have excluded private schools so again there are limitations to how widely our conclusions can be applied.
+:::
+
+::: {.card title="Football Records"}
+Our second dataset comes from CollegeFootballDigest, which is a project that organizes historical college football records using Wikipedia as its original database. Data includes the number of wins and losses, coaches and rankings for each college football season. As Wikipedia is sometimes not considered the most reliable source, we cross-checked the records with official NCAA statistics to make sure the information was accurate. [CollegeFootballDigest season records](https://collegefootballdigest.com/data/school-seasons), [NCAA all time win records](https://www.ncaa.org/championships/statistics-and-records/football/#all-time-records)
+
+The original file contained 15,114 records and 12 columns. In our earlier work, we found six older rows that listed 1,943 for both wins and losses. Those values could not be season totals, and all six rows fell outside our 2005–2020 study period. We also kept 415 football records from 2005 through 2020 for the selected U.S. public FBS schools. The columns we needed for the join and analysis were team ID, season, wins, and losses.
+
+Another limitation is that teams sometimes play different numbers of games, particularly during the shortened 2020 season. Because of this, we decided to use winning percentage instead of total wins, allowing us to place teams on the same scale, although each result has more influence on the winning percentage in a shorter season. The percentage also leaves out how difficult each team’s schedule was and other variables which can affect performance.
+:::
+
+# II.A. Coaching Spending
+
+## Data Preparation {.flow}
+
+::: {.card title="How We Joined our Major Datasets"}
+Whilst the Knight-Newhouse data identified universities by name within the ‘Data’ column, CollegeFootballDigest recognised schools by ‘team_id’ numerical codes. To combat this, we built a lookup table using the NCAA team list and included variations of the same school name. For example, “University of Michigan” and “University of Michigan-Ann Arbor” both mapped to team ID `130`. We joined that lookup to the spending file first so both datasets could be related via team_id. [NCAA all time win records](https://www.ncaa.org/championships/statistics-and-records/football/#all-time-records)
+
+Next, we had to ensure that the year-ends and seasons were synchronised. We matched each university with its numerical football team ID and then aligned the financial reporting year with the football season by subtracting one from Year. For example, we matched the financial year ending in 2020 to the football season that started in 2019. We limited the football records to the 2005–2020 seasons and kept team ID, season, wins, and losses. On the spending side, we kept FBS records whose converted seasons fell in the same period.
+
+Once the IDs and seasons matched, we used an inner join on `team_id` and `season,` where only rows that were present in both data-sets were included. Our lookup covered 32 programs, and the final join gave us **415 records from 26 schools**. We kept the school name, season, coaching compensation, recruiting, wins, and losses. We also checked whether any school-season combination appeared more than once and found no duplicates.
+
+After the join, we kept records with nonnegative wins, losses, coaching compensation, and recruiting expenses, and at least one recorded game. To calculate win percentage, we then divided the number of wins by the sum of wins and losses and multiplied this by 100. Coaching compensation was expressed in millions to facilitate easier interpretation of our scatterplot. The dashboard reads that joined file and uses the same calculations to prepare the two columns used in the charts.
+
+We saved the cleaned dataset as `football_joined.csv`. The first code block shows how we created that file and the second loads it when we render the dashboard.
+
+```{r}
+#| label: original-data-join
+#| echo: true
+#| eval: false
+
+library(dplyr)
+
+spending <- read.csv("Custom Reporting Results Data.csv")
+wins_data <- read.csv("school-seasons.csv")
+
+# Match university names and name variations to football team IDs
+school_map <- data.frame(
+  Data = c(
+    "The University of Alabama",
+    "University of Alabama",
+    "Auburn University",
+    "University of Arkansas",
+    "University of Florida",
+    "University of Georgia",
+    "University of Kentucky",
+    "Louisiana State University",
+    "Louisiana State University and Agricultural & Mechanical College",
+    "University of Mississippi",
+    "Mississippi State University",
+    "University of South Carolina",
+    "University of South Carolina-Columbia",
+    "University of Texas at Austin",
+    "The University of Texas at Austin",
+    "The Ohio State University",
+    "Ohio State University-Main Campus",
+    "University of Michigan",
+    "University of Michigan-Ann Arbor",
+    "Michigan State University",
+    "University of Wisconsin-Madison",
+    "University of Iowa",
+    "University of Nebraska-Lincoln",
+    "University of Minnesota-Twin Cities",
+    "University of Oregon",
+    "University of Washington",
+    "University of Washington-Seattle Campus",
+    "University of California-Los Angeles",
+    "Florida State University",
+    "Clemson University",
+    "North Carolina State University",
+    "North Carolina State University at Raleigh",
+    "University of Oklahoma",
+    "University of Oklahoma-Norman Campus",
+    "Oklahoma State University",
+    "Oklahoma State University-Main Campus",
+    "University of Utah",
+    "Boise State University",
+    "University of Arizona",
+    "Arizona State University",
+    "University of Tennessee-Knoxville",
+    "University of Missouri-Columbia"
+  ),
+  team_id = c(
+    333, 333, 2, 8, 57, 61, 96, 99, 99, 145,
+    344, 2579, 2579, 251, 251, 194, 194,
+    130, 130, 127, 275, 2294, 158, 135,
+    2483, 264, 264, 26, 52, 228, 152, 152,
+    201, 201, 197, 197, 254, 68, 12, 9,
+    2633, 142
+  )
+)
+
+# Keep the football seasons and columns we need
+wins_data <- wins_data |>
+  filter(season >= 2005, season <= 2020) |>
+  select(team_id, season, wins, losses)
+
+# Add team IDs to the spending records and align the years
+# Then match the spending and football records by team and season
+joined_data <- spending |>
+  inner_join(school_map, join_by(Data)) |>
+  mutate(season = Year - 1) |>
+  filter(
+    season >= 2005,
+    season <= 2020,
+    NCAA.Subdivision == "Football Bowl Subdivision"
+  ) |>
+  inner_join(wins_data, join_by(team_id, season)) |>
+  select(school = Data, season, Coaches.Compensation, Recruiting, wins, losses)
+
+# Check for duplicate school-season records
+joined_data |>
+  group_by(school, season) |>
+  summarize(records = n(), .groups = "drop") |>
+  filter(records > 1)
+
+# Keep usable records and create the two columns used in the charts
+joined_data <- joined_data |>
+  filter(
+    wins >= 0,
+    losses >= 0,
+    Coaches.Compensation >= 0,
+    Recruiting >= 0,
+    wins + losses > 0
+  ) |>
+  mutate(
+    win_pct = wins / (wins + losses) * 100,
+    coaching_millions = Coaches.Compensation / 1000000
+  )
+
+# Save the joined dataset for the dashboard
+write.csv(joined_data, "football_joined.csv", row.names = FALSE)
+```
+
+```{r}
+#| label: load-dashboard-data
+#| echo: true
+#| message: false
+
+library(dplyr)
+library(ggplot2)
+library(plotly)
+
+football <- read.csv("football_joined.csv") |>
+  mutate(
+    win_pct = wins / (wins + losses) * 100,
+    coaching_millions = Coaches.Compensation / 1000000
+  )
+```
+:::
+
+## Question 1 {.flow}
+
+::: {.card title="Question 1. Coaching Spending and Winning Percentage"}
+**From 2005 to 2020, did schools that spent more on athletics coaching tend to win a higher percentage of their football games, and how consistent was that relationship across seasons?**
+
+We started with 2019 in our check-in because it let us compare schools using the same year’s dollars (as an example analysis for any given year, in this case 2019), with each point in the scatterplot representing one school. The line chart then gives us a way to see whether that year fits the rest of the study period. There, we calculated one correlation per season so each comparison would use schools from the same year.
+
+```{r}
+#| echo: true
+coaching_by_year <- football |>
+  group_by(season) |>
+  summarize(correlation = cor(coaching_millions, win_pct))
+
+lowest_year <- coaching_by_year |>
+  filter(correlation == min(correlation))
+
+highest_year <- coaching_by_year |>
+  filter(correlation == max(correlation))
+```
+:::
+
+## Coaching Charts {height="440px"}
+
+```{r}
+#| title: "2019 Coaching Spending and Football Results"
+#| echo: true
+football_2019 <- football |>
+  filter(season == 2019)
+
+coaching_2019 <- ggplot(
+  football_2019,
+  aes(coaching_millions, win_pct, text = school)
+) +
+  geom_point(color = "green4", size = 3) +
+  labs(
+    x = "Athletics coaching spending ($ millions)",
+    y = "Football winning percentage (%)"
+  ) +
+  theme_minimal()
+
+ggplotly(coaching_2019, tooltip = c("text", "x", "y"))
+```
+
+```{r}
+#| title: "Coaching Spending and Wins, 2005–2020"
+#| echo: true
+coaching_plot <- ggplot(coaching_by_year, aes(season, correlation)) +
+  geom_hline(yintercept = 0, linetype = "dashed") +
+  geom_line(color = "green4") +
+  geom_point(color = "green4") +
+  labs(
+    x = "Football season",
+    y = "Correlation with winning percentage"
+  ) +
+  theme_minimal()
+
+ggplotly(coaching_plot)
+```
+
+## Coaching Results {.flow}
+
+::: {.card title="What We Found"}
+In 2019, Boise State won 85.7% of its games with about 10.3 million in athletics coaching spending, and Alabama won 84.6% with about $31.9 million.  Despite the similarity in win rates, these two schools greatly differed in spending. If we only looked at how much each school spent, we would miss how close their football records were that year.
+
+Across the full study period, the correlation was positive in **`r sum(coaching_by_year$correlation > 0)` of `r nrow(coaching_by_year)` seasons**. The lowest value was **`r round(lowest_year$correlation, 2)` in `r lowest_year$season`**, and the highest was **`r round(highest_year$correlation, 2)` in `r highest_year$season`**. The count tells us how often higher-spending schools tended to win more. The range tells us how much that relationship varied in strength and direction from one season to the next.
+
+The two charts help us read those results together where the yearly chart describes the pattern across schools, and the scatterplot shows how far an individual school can sit from that pattern. Spending on other sports and differences in schedule difficulty are two reasons to be careful about using the coaching total to explain any one football record.
+:::
+
+# II.B. Recruiting Budget
+
+## Question 2 {.flow}
+
+::: {.card title="Question 2. Winning With a Smaller Recruiting Budget"}
+**Which schools most often win more than half their football games while spending below the sample median on recruiting that season?**
+
+We used a separate recruiting median for each season so a school’s spending could be compared with other schools in the same year. A season counted only if the school spent strictly below that median and won more than half its games. We also counted every season a school spent below the median, which tells us how many chances it had to qualify.
+
+```{r}
+#| echo: true
+budget_seasons <- football |>
+  group_by(season) |>
+  mutate(
+    below_median = Recruiting < median(Recruiting),
+    qualified = below_median & win_pct > 50
+  ) |>
+  ungroup()
+```
+
+We grouped the data by school to count qualifying seasons, then sorted the totals so the chart would focus on the schools that met both conditions most often. We also pulled out UW’s numbers so we could compare a program we follow with the schools at the top.
+
+```{r}
+#| echo: true
+budget_rankings <- budget_seasons |>
+  group_by(school) |>
+  summarize(
+    qualifying_seasons = sum(qualified),
+    below_median_seasons = sum(below_median)
+  ) |>
+  arrange(desc(qualifying_seasons), school)
+
+budget_top <- budget_rankings |>
+  slice(1:8)
+
+budget_leaders <- budget_rankings |>
+  filter(qualifying_seasons == max(qualifying_seasons))
+
+uw_budget <- budget_rankings |>
+  filter(school == "University of Washington")
+```
+
+We used horizontal bars to leave room for the school names. The hover label shows how many seasons each school spent below the median, which helps explain how many chances it had to qualify.
+:::
+
+## Recruiting Budget Chart {height="440px"}
+
+```{r}
+#| title: "Schools With the Most Qualifying Seasons"
+#| echo: true
+budget_plot <- ggplot(
+  budget_top,
+  aes(
+    qualifying_seasons,
+    school,
+    fill = school,
+    text = paste("Below-median seasons:", below_median_seasons)
+  )
+) +
+  geom_col() +
+  labs(
+    x = "Winning seasons with below-median recruiting spending",
+    y = "School"
+  ) +
+  theme_minimal() +
+  theme(legend.position = "none")
+
+ggplotly(budget_plot, tooltip = c("y", "x", "text"))
+```
+
+## Recruiting Budget Results {.flow}
+
+::: {.card title="What We Found"}
+**`r paste(budget_leaders$school, collapse = ", ")`** had the highest count with **`r max(budget_rankings$qualifying_seasons)` qualifying seasons**. For comparison, UW won more than half its games in **`r uw_budget$qualifying_seasons` of the `r uw_budget$below_median_seasons` seasons** when it spent below the recruiting median which gives us a way to compare a program we follow with the schools that did this most often.
+
+The chart shows the eight schools with the highest counts, and you can hover over a bar to see how many total seasons that school spent below the median. A school that qualifies six times out of six below-median seasons has a different record from one that qualifies six times out of twelve, even though the two bars would have the same length. Which is why we included how often a school had the chance to qualify alongside the count of how often it actually did.
+
+The median comes from the schools we could match in each year. Adding other FBS programs could change the cutoff and move some schools above or below it, so the ranking is specific to our sample and conditions.
+:::
+
+# II.C. Recruiting Changes
+
+## Question 3 {.flow}
+
+::: {.card title="Question 3. Year-to-Year Changes in Recruiting"}
+**When a school’s recruiting spending rises from one season to the next, how often does its football winning percentage also rise?**
+
+We wanted to compare each school with its own previous season, so we added one to the season in a copy of the data, then joined the two tables by school and season. Wisconsin is missing 2014, so we don't treat the 2013 and 2015 records as consecutive years.
+
+```{r}
+#| echo: true
+previous_seasons <- football |>
+  mutate(season = season + 1) |>
+  select(
+    school,
+    season,
+    previous_recruiting = Recruiting,
+    previous_win_pct = win_pct
+  )
+
+recruiting_changes <- football |>
+  left_join(previous_seasons, join_by(school, season)) |>
+  filter(!is.na(previous_recruiting), !is.na(previous_win_pct)) |>
+  mutate(
+    spending_rose = Recruiting > previous_recruiting,
+    improved = win_pct > previous_win_pct
+  )
+```
+
+We had **`r nrow(recruiting_changes)` consecutive-season pairs** and we divided the number of improved records by the number of pairs in each spending group. The two groups have different numbers of pairs, so percentages let us compare how often records improved.
+
+```{r}
+#| echo: true
+change_summary <- recruiting_changes |>
+  group_by(spending_rose) |>
+  summarize(
+    pairs = n(),
+    improved_count = sum(improved),
+    improved_pct = improved_count / pairs * 100
+  )
+
+spending_up <- change_summary |> filter(spending_rose == TRUE)
+spending_other <- change_summary |> filter(spending_rose == FALSE)
+```
+
+We put the two rates side by side so we could see whether records improved more often when spending increased. The hover labels show the number of improvements and the total number of pairs behind each bar.
+:::
+
+## Year-to-Year Chart {height="410px"}
+
+```{r}
+#| title: "How Often Winning Percentage Improved"
+#| echo: true
+change_plot <- ggplot(
+  change_summary,
+  aes(
+    spending_rose,
+    improved_pct,
+    fill = spending_rose,
+    text = paste("Improved:", improved_count, "of", pairs)
+  )
+) +
+  geom_col(width = 0.6) +
+  scale_x_discrete(labels = c("FALSE" = "Flat or fell", "TRUE" = "Increased")) +
+  scale_fill_manual(values = c("FALSE" = "steelblue", "TRUE" = "seagreen4")) +
+  labs(
+    x = "Change in athletics recruiting spending",
+    y = "Season pairs with a higher winning percentage (%)"
+  ) +
+  theme_minimal() +
+  theme(legend.position = "none")
+
+ggplotly(change_plot, tooltip = c("y", "text"))
+```
+
+## Year-to-Year Results {.flow}
+
+::: {.card title="What We Found"}
+When recruiting spending rose, winning percentage improved in **`r spending_up$improved_count` of `r spending_up$pairs` pairs (`r round(spending_up$improved_pct, 1)`%)**. When spending stayed flat or fell, winning percentage improved in **`r spending_other$improved_count` of `r spending_other$pairs` pairs (`r round(spending_other$improved_pct, 1)`%)**. Comparing both groups shows how often records improved anyway, which we would miss if we only counted the seasons when spending went up.
+
+The improvement rate was **`r round(spending_other$improved_pct - spending_up$improved_pct, 1)` percentage points higher** when spending stayed flat or fell, where the bars measure how often records improved. A rise of one percentage point and a rise of twenty both count once, so this comparison leaves out how big the improvements were.
+
+Some recruits can take a few seasons to get significant playing time, but we measured whether the two numbers rose together from one year to the next. A comparison with later seasons would answer a different question about how long it takes recruiting spending to show up in football records.
+:::
+
+## Coding Notes {.flow}
+
+::: {.card title="Tools Used in the Analysis"}
+We used the R functions covered in class, including filtering, selecting, joining, mutating, grouping, summarizing, and graphing with ggplot. For the recruiting budget question, `mutate()` marks the school-seasons that meet both conditions, and grouping and summarizing let us count qualifying seasons and below-median seasons separately. For the year-to-year question, we used the same join tools to line up each school’s record with its previous season. We also used `ggplotly()` so readers can hover over graphs for a school name, an exact value, or the count behind a bar.
+
+We used `cor()` as our novel summary statistic, as it gives us a value from −1 to 1 that describes the direction and strength of a straight-line relationship. An average could tell us what schools typically spent or how often they won, but the correlation answers whether those two numbers tended to move together. Calculating it separately for each season gave us a way to compare the relationship from year to year.
+
+We used `{.flow}` and `scrolling: true` to give the longer explanations room to display in the dashboard. These Quarto options control the layout after rendering, which the R tools we used for the analysis don’t control. We learned how to set them up from Quarto’s dashboard layout guide. [Quarto dashboard layout guide](https://quarto.org/docs/dashboards/layout.html)
+
+We used `code-fold` and `code-summary` to put the code behind a labeled **Show R code** control. `echo: true` includes the code in the output, and these settings let readers open it when they want to check a calculation without having every chunk take up space at once. We also learned how to set them up from Quarto’s guide to HTML code blocks. [Quarto code block guide](https://quarto.org/docs/output-formats/html-code.html)
+:::
+
+# III. Conclusion
+
+## Takeaways {.flow}
+
+::: {.card title="What the Three Comparisons Showed"}
+**From 2005 to 2020, did schools that spent more on athletics coaching tend to win a higher percentage of their football games, and how consistent was that relationship across seasons?**
+
+Schools that spent more on athletics coaching usually won a higher percentage of their football games, but the relationship varied across seasons. It was positive in 14 of the 16 seasons we studied, with 2010 and 2014 as the exceptions. In 2018, the correlation was about 0.55. That means higher-spending schools generally finished with better records, even though some teams fell outside that pattern. In 2014, the correlation was about −0.22, meaning higher-spending schools tended to win a slightly smaller share of their games. The 2019 comparison shows how much can get lost if we look at spending alone. Boise State won 85.7% of its games on about $10.3 million in athletics coaching spending, while Alabama won 84.6% on about $31.9 million. A bigger coaching budget gave us a rough idea of how schools compared in most years. It would have told us very little about how close those two teams’ records were.
+
+**Which schools most often win more than half their football games while spending below the sample median on recruiting that season?**
+
+Boise State most frequently won more than half its games while spending below that season’s sample median on recruiting. It met both conditions in all 16 seasons. Wisconsin and Oklahoma State both did so in 15 seasons, Utah in 13 and Iowa in 12. Boise State’s result mattered to us because it kept winning on a below-median budget across the entire study period. Wisconsin and Oklahoma State also show why it helps to look beyond the total.  Wisconsin was able to qualify in all 15 seasons for which we had data. Oklahoma State qualified in 15 of 16 seasons. Although these schools were equal in terms of the number of times they qualified, Wisconsin had one less opportunity to do so due to its 2014 data-point being absent. Our ranking demonstrates which schools most frequently fulfilled both criteria from our set of analysable programs. Depending on which schools are analysed, the recruitment expenditure median and hence qualifying seasons can also change.
+
+**When a school’s recruiting spending rises from one season to the next, how often does its football winning percentage also rise?**
+
+When a school’s recruiting spending rose, its football winning percentage also rose in about 41% of successive season comparisons. When spending stayed flat or fell, winning percentage rose in about 50% of comparisons. That’s a gap of roughly 9 percentage points, with improvement more common in the flat-or-falling group. Having that second group changed how we read the first number. If we’d only looked at schools that spent more, we could have given the extra spending too much credit for the improvements we saw. In our sample, an increase in recruiting spending did not give us enough reason to expect an immediate improvement in the same school’s record. Since recruits can take a few seasons to get regular playing time, we’d need to look further ahead to see whether the pattern changes over time.
+:::
+
+## Limits and Future Work {.flow}
+
+::: {.card title="What We Would Check Next"}
+The dollar amounts are not adjusted for inflation, so we may be overcounting increases in recruiting purchasing power because a small rise in reported dollars can disappear after adjusting for inflation. Missing seasons can also make a school’s total qualifying count lower than it would be with a complete record.
+
+If we continued the project, we’d start with football-only spending figures so we could connect the expenses more closely to the team’s record. We’d also adjust for inflation and check whether the results change when we leave out the shortened 2020 season. Finally, we'd compare recruiting spending with records two or three seasons later to see whether giving players time to develop changes the pattern.
+:::
+
+# IV. Group Information
+
+## About the Group {.flow}
+
+::: {.card title="Project Topic"}
+Our group is researching whether universities with higher athletics spending generally have better college football records. Our lab section meets on Wednesdays at 12:30 PM, and our TA is Randy Xia.
+:::
+
+## Group Members {.flow}
+
+::: {.card title="Jack Clark"}
+Jack Clark — University of Washington-Seattle ISchool — jclark18@uw.edu. Interested seeing if a relation between school spending and win rate is true, and then comparing that logic with UW as a personal fan of the Huskies. In a broader sense, he is fascinated in data science/analytics and finding useful data otherwise hidden in large data sets.
+:::
+
+::: {.card title="Jesse Sultan"}
+Jesse Sultan — University of Washington—Seattle - jhs85@uw.edu. Interested in why schools spend money on athletics. Interested in information technology, user experience design, and software development.
+:::
