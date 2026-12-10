@@ -38,7 +38,7 @@ Our spending data covers entire athletics departments, not just that of the foot
 
 One school-season is one school’s record for one year, so a program with all 16 seasons in our joined data contributes 16 rows.
 
-![https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ6dDVcBZMpEenIQWvOSD5z11GtmfbH26eZfs0Ekk5mamrdfHvFT7zd0vQ&s=10](football-photo.jpeg){width=100%}
+![https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ6dDVcBZMpEenIQWvOSD5z11GtmfbH26eZfs0Ekk5mamrdfHvFT7zd0vQ&s=10](football-photo.jpg){width=100%}
 
 :::
 
